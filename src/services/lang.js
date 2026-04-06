@@ -4,7 +4,7 @@ const LangContext = createContext({ lang: 'en', setLang: () => {} })
 export const LangProvider = LangContext.Provider
 export const useLang = () => useContext(LangContext)
 
-const BASE = '/api'
+const BASE = import.meta.env.VITE_API_BASE || '/api'
 
 const getUserId = () => {
   try {
