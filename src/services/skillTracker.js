@@ -7,7 +7,21 @@
  * covers nursing, arts, business, teaching, language, etc.
  */
 
-const STORAGE_KEY = 'sb_skills_v2';
+const BASE_STORAGE_KEY = 'sb_skills_v2';
+
+function getUserId() {
+  try {
+    const user = JSON.parse(localStorage.getItem('skillbridge_user'));
+    if (!user?.id) throw new Error('User not authenticated');
+    return user.id;
+  } catch {
+    throw new Error('User not authenticated');
+  }
+}
+
+function getStorageKey() {
+  return `${BASE_STORAGE_KEY}_${getUserId()}`;
+}
 
 // All possible skill categories that map to platform activities
 export const SKILL_CATEGORIES = {
@@ -28,7 +42,7 @@ export const SKILL_CATEGORIES = {
 /** Get current skill map from localStorage */
 export function getSkills() {
   try {
-    const stored = localStorage.getItem(STORAGE_KEY);
+    const stored = localStorage.getItem(getStorageKey());
     if (stored) return JSON.parse(stored);
   } catch {}
   return {};
@@ -36,7 +50,7 @@ export function getSkills() {
 
 /** Persist skill map */
 function saveSkills(skills) {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(skills)); } catch {}
+  try { localStorage.setItem(getStorageKey(), JSON.stringify(skills)); } catch {}
 }
 
 /**

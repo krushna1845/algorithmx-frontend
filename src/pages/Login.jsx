@@ -90,12 +90,35 @@ const AnimatedIcon = ({ id, color }) => {
 }
 
 export default function Login({ lang }) {
-  const { loginWithGoogle, loginDemo, user } = useAuth()
+  const { loginWithGoogle, loginWithEmail, registerWithEmail, user } = useAuth()
   const navigate = useNavigate()
   const [loading, setLoading] = useState(false)
   const [showMockPicker, setShowMockPicker] = useState(false)
   const [error, setError] = useState('')
   const googleBtnRef = useRef(null)
+
+  const [isRegister, setIsRegister] = useState(false)
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+
+  const handleEmailSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      if (isRegister) {
+        if (!name) throw new Error('Name is required');
+        await registerWithEmail(name, email, password);
+      } else {
+        await loginWithEmail(email, password);
+      }
+      navigate('/');
+    } catch (err) {
+      setError(err.message || 'Authentication failed');
+      setLoading(false);
+    }
+  }
 
   // Redirect if already logged in
   useEffect(() => {
@@ -163,11 +186,6 @@ export default function Login({ lang }) {
     setTimeout(() => { loginWithGoogle(account); navigate('/') }, 1000)
   }
 
-  const handleDemoLogin = () => {
-    setLoading(true)
-    setTimeout(() => { loginDemo(); navigate('/') }, 700)
-  }
-
   const t = {
     en: { welcome: 'Welcome to', tagline: 'Learn Today. Earn Tomorrow.', sub: 'Sign in to access AI-powered career tools, personalized learning, and micro-earning opportunities.', demo: ' Try Demo — No Sign-in Needed', or: 'OR', note: 'Free forever · No credit card needed · Multilingual' },
     hi: { welcome: 'स्वागत है', tagline: 'आज सीखें। कल कमाएं।', sub: 'AI करियर टूल्स और माइक्रो-अर्निंग के लिए साइन इन करें।', demo: ' डेमो आजमाएं (बिना साइन इन)', or: 'या', note: 'हमेशा मुफ़्त · कोई क्रेडिट कार्ड नहीं' },
@@ -230,8 +248,56 @@ export default function Login({ lang }) {
 
       {/* ===== RIGHT PANEL ===== */}
       <div className="auth-right" style={{ width: '480px', display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '60px 48px', flexShrink: 0, position: 'relative', zIndex: 2 }}>
-        <h2 style={{ fontSize: '2rem', fontWeight: 900, marginBottom: 8, animation: 'slideInUp 0.8s ease-out 0.2s both' }}>Sign In</h2>
+        <h2 style={{ fontSize: '2rem', fontWeight: 900, marginBottom: 8, animation: 'slideInUp 0.8s ease-out 0.2s both' }}>{isRegister ? 'Sign Up' : 'Sign In'}</h2>
         <p style={{ color: 'var(--text-2)', fontSize: '0.95rem', marginBottom: 40, animation: 'slideInUp 0.8s ease-out 0.3s both' }}>Start your learning journey today </p>
+
+        {error && <div style={{ padding: '12px 14px', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.25)', borderRadius: 12, color: '#f87171', fontSize: '0.85rem', marginBottom: 16, animation: 'slideInUp 0.4s ease-out', display: 'flex', alignItems: 'center', gap: 8 }}>⚠️ <span>{error}</span></div>}
+
+        <form onSubmit={handleEmailSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 24, animation: 'slideInUp 0.8s ease-out 0.35s both' }}>
+          {isRegister && (
+            <input
+              type="text"
+              placeholder="Full Name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+              style={{ padding: '14px', borderRadius: 12, border: '1px solid var(--glass-border)', background: 'var(--bg-2)', color: 'var(--text-1)', fontSize: '0.95rem' }}
+            />
+          )}
+          <input
+            type="email"
+            placeholder="Email Address"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            style={{ padding: '14px', borderRadius: 12, border: '1px solid var(--glass-border)', background: 'var(--bg-2)', color: 'var(--text-1)', fontSize: '0.95rem' }}
+          />
+          <input
+            type="password"
+            placeholder="Password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            style={{ padding: '14px', borderRadius: 12, border: '1px solid var(--glass-border)', background: 'var(--bg-2)', color: 'var(--text-1)', fontSize: '0.95rem' }}
+          />
+          <button type="submit" disabled={loading} style={{ padding: '14px', borderRadius: 12, border: 'none', background: 'var(--primary)', color: '#fff', fontSize: '1rem', fontWeight: 600, cursor: 'pointer', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+            {loading ? <span style={{ width: 16, height: 16, border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', borderRadius: '50%', display: 'inline-block', animation: 'gspin 0.7s linear infinite', marginRight: 8 }} /> : (isRegister ? 'Sign Up' : 'Sign In')}
+          </button>
+        </form>
+
+        <div style={{ textAlign: 'center', marginBottom: 24, fontSize: '0.9rem', color: 'var(--text-2)', animation: 'slideInUp 0.8s ease-out 0.4s both' }}>
+          {isRegister ? 'Already have an account?' : "Don't have an account?"}{' '}
+          <span style={{ color: 'var(--primary)', cursor: 'pointer', fontWeight: 600 }} onClick={() => { setIsRegister(!isRegister); setError(''); }}>
+            {isRegister ? 'Sign In' : 'Sign Up'}
+          </span>
+        </div>
+
+        {/* OR */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '12px 0 24px', animation: 'slideInUp 0.8s ease-out 0.45s both' }}>
+          <div style={{ flex: 1, height: '1px', background: 'linear-gradient(90deg, var(--glass-border), transparent)' }} />
+          <span style={{ fontSize: '0.75rem', color: 'var(--text-3)', fontWeight: 600, textTransform: 'uppercase' }}>{txt.or}</span>
+          <div style={{ flex: 1, height: '1px', background: 'linear-gradient(90deg, transparent, var(--glass-border))' }} />
+        </div>
 
         {/* === GOOGLE SIGN IN AREA === */}
         {USE_REAL_GOOGLE ? (
@@ -255,21 +321,6 @@ export default function Login({ lang }) {
             Continue with Google
           </button>
         )}
-
-        {error && <div style={{ padding: '12px 14px', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.25)', borderRadius: 12, color: '#f87171', fontSize: '0.85rem', marginBottom: 16, animation: 'slideInUp 0.4s ease-out', display: 'flex', alignItems: 'center', gap: 8 }}>⚠️ <span>{error}</span></div>}
-
-        {/* OR */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '12px 0 16px', animation: 'slideInUp 0.8s ease-out 0.5s both' }}>
-          <div style={{ flex: 1, height: '1px', background: 'linear-gradient(90deg, var(--glass-border), transparent)' }} />
-          <span style={{ fontSize: '0.75rem', color: 'var(--text-3)', fontWeight: 600, textTransform: 'uppercase' }}>{txt.or}</span>
-          <div style={{ flex: 1, height: '1px', background: 'linear-gradient(90deg, transparent, var(--glass-border))' }} />
-        </div>
-
-        {/* Demo button */}
-        <button id="demo-login-btn" onClick={handleDemoLogin} disabled={loading}
-          style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '14px 20px', fontSize: '0.95rem', marginBottom: 28, background: 'linear-gradient(135deg, var(--primary), var(--primary-light))', color: '#fff', border: 'none', borderRadius: 12, fontWeight: 600, cursor: 'pointer', transition: 'all 0.3s ease', position: 'relative', overflow: 'hidden', animation: 'slideInUp 0.8s ease-out 0.55s both' }} onMouseOver={e => { e.currentTarget.style.transform = 'translateY(-3px)'; e.currentTarget.style.boxShadow = '0 12px 24px rgba(108,99,255,0.3)' }} onMouseOut={e => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'none' }}>
-          {loading ? <><span style={{ width: 16, height: 16, border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', borderRadius: '50%', display: 'inline-block', animation: 'gspin 0.7s linear infinite', marginRight: 8 }} />Loading...</> : txt.demo}
-        </button>
 
         <p style={{ fontSize: '0.75rem', color: 'var(--text-3)', textAlign: 'center', lineHeight: 1.8, animation: 'slideInUp 0.8s ease-out 0.6s both' }}>{txt.note}</p>
 

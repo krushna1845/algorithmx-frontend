@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { useAuth } from '../context/AuthContext'
 import { api } from '../services/lang'
 import { getTopSkills, recordActivity } from '../services/skillTracker'
 import { getAllTodayUsage, FREE_LIMIT } from '../services/usageLimit'
@@ -6,27 +7,40 @@ import UpgradeModal from '../components/UpgradeModal'
 import CertificateModal, { CERT_THRESHOLD } from '../components/CertificateModal'
 
 // ─── Application Storage (shared with Earn.jsx via localStorage) ───────────────
-const APPS_KEY = 'sb_applications_v1'
-const MSGS_KEY = 'sb_messages_v1'
+const BASE_APPS_KEY = 'sb_applications_v1';
+const BASE_MSGS_KEY = 'sb_messages_v1';
+
+function getUserId() {
+  try {
+    const user = JSON.parse(localStorage.getItem('skillbridge_user'));
+    if (!user?.id) throw new Error('User not authenticated');
+    return user.id;
+  } catch {
+    throw new Error('User not authenticated');
+  }
+}
+
+function getAppsKey() { return `${BASE_APPS_KEY}_${getUserId()}`; }
+function getMsgsKey() { return `${BASE_MSGS_KEY}_${getUserId()}`; }
 
 function loadApplications() {
-  try { return JSON.parse(localStorage.getItem(APPS_KEY) || '[]') } catch { return [] }
+  try { return JSON.parse(localStorage.getItem(getAppsKey()) || '[]') } catch { return [] }
 }
 function saveApplications(apps) {
-  try { localStorage.setItem(APPS_KEY, JSON.stringify(apps)) } catch {}
+  try { localStorage.setItem(getAppsKey(), JSON.stringify(apps)) } catch {}
 }
 function loadMessages(appId) {
   try {
-    const all = JSON.parse(localStorage.getItem(MSGS_KEY) || '{}')
+    const all = JSON.parse(localStorage.getItem(getMsgsKey()) || '{}')
     return all[appId] || []
   } catch { return [] }
 }
 function saveMessage(appId, msg) {
   try {
-    const all = JSON.parse(localStorage.getItem(MSGS_KEY) || '{}')
+    const all = JSON.parse(localStorage.getItem(getMsgsKey()) || '{}')
     if (!all[appId]) all[appId] = []
     all[appId].push(msg)
-    localStorage.setItem(MSGS_KEY, JSON.stringify(all))
+    localStorage.setItem(getMsgsKey(), JSON.stringify(all))
   } catch {}
 }
 function markMessagesRead(appId) {
@@ -367,23 +381,70 @@ function UsageWidget({ onUpgradeClick }) {
 
 // ─── Dashboard ────────────────────────────────────────────────────────────────
 export default function Dashboard({ lang }) {
-  const [user, setUser] = useState(null)
+  const { user: authUser } = useAuth()
+  const [rawUser, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
   const [applications, setApplications] = useState([])
   const [dynamicSkills, setDynamicSkills] = useState([])
   const [showUpgrade, setShowUpgrade] = useState(false)
   const [certSkill, setCertSkill] = useState(null)
+  const [gigs, setGigs] = useState([])
+  const [userGigs, setUserGigs] = useState([])
+  const [certificates, setCertificates] = useState([])
+  const [lessons, setLessons] = useState([])
+  const [subscriptions, setSubscriptions] = useState([])
+  const [aiInteractions, setAiInteractions] = useState([])
+  const [messages, setMessages] = useState([])
 
-  const refreshApplications = () => setApplications([...loadApplications()])
+  const refreshApplications = () => {
+    try {
+      setApplications([...loadApplications()])
+    } catch {
+      setApplications([])
+    }
+  }
 
   const fetchProgress = async () => {
+    if (!authUser?.id) {
+      setLoading(false);
+      return;
+    }
     try {
-      const data = await api.getProgress()
-      if (data.success) setUser(data.user)
-    } catch { }
-    finally { setLoading(false) }
-    refreshApplications()
-    setDynamicSkills(getTopSkills(5))
+      const [
+        progressData,
+        gigsData,
+        applicationsData,
+        userGigsData,
+        certificatesData,
+        lessonsData,
+        subscriptionsData,
+        aiInteractionsData
+      ] = await Promise.all([
+        api.getProgress(),
+        api.getGigs(),
+        api.getApplications(),
+        api.getUserGigs(),
+        api.getCertificates(),
+        api.getLessons(),
+        api.getSubscriptions(),
+        api.getAiInteractions()
+      ]);
+
+      if (progressData.success) setUser(progressData.user);
+      if (gigsData.success) setGigs(gigsData.gigs || []);
+      if (applicationsData.success) setApplications(applicationsData.applications || []);
+      if (userGigsData.success) setUserGigs(userGigsData.userGigs || []);
+      if (certificatesData.success) setCertificates(certificatesData.certificates || []);
+      if (lessonsData.success) setLessons(lessonsData.lessons || []);
+      if (subscriptionsData.success) setSubscriptions(subscriptionsData.subscriptions || []);
+      if (aiInteractionsData.success) setAiInteractions(aiInteractionsData.aiInteractions || []);
+    } catch (err) {
+      console.error('Error fetching dashboard data:', err);
+    } finally {
+      setLoading(false);
+    }
+    refreshApplications();
+    setDynamicSkills(getTopSkills(5));
   }
 
   useEffect(() => {
@@ -422,7 +483,22 @@ export default function Dashboard({ lang }) {
     </div></div>
   )
 
-  if (!user) return (
+  const fallbackUser = {
+    id: authUser?.id,
+    name: authUser?.name || 'Learner',
+    email: authUser?.email || '',
+    picture: authUser?.picture || `https://ui-avatars.com/api/?name=${encodeURIComponent(authUser?.name || 'Learner')}&background=6c63ff&color=fff&size=128`,
+    level: 1,
+    xp: 0,
+    xpToNextLevel: 100,
+    streak: 0,
+    completedTasks: 0,
+    totalTasks: 5,
+    recentActivity: [],
+    badges: ['🎉 First Login'],
+  }
+
+  if (!rawUser && !authUser) return (
     <div className="section"><div className="container text-center" style={{ padding: '80px 0' }}>
       <div style={{ fontSize: '3rem', marginBottom: 12 }}>⚠️</div>
       <div style={{ fontWeight: 700, marginBottom: 8 }}>Cannot connect to backend</div>
@@ -431,8 +507,18 @@ export default function Dashboard({ lang }) {
     </div></div>
   )
 
-  const xpPercent = Math.round((user.xp / user.xpToNextLevel) * 100)
-  const tasksPercent = Math.round((user.completedTasks / user.totalTasks) * 100)
+  const user = {
+    ...fallbackUser,
+    ...(rawUser || {}),
+    xpToNextLevel: rawUser?.xpToNextLevel ?? rawUser?.xp_to_next_level ?? fallbackUser.xpToNextLevel,
+    completedTasks: rawUser?.completedTasks ?? rawUser?.completed_tasks ?? fallbackUser.completedTasks,
+    totalTasks: rawUser?.totalTasks ?? rawUser?.total_tasks ?? fallbackUser.totalTasks,
+    recentActivity: Array.isArray(rawUser?.recentActivity) ? rawUser.recentActivity : (Array.isArray(rawUser?.recent_activity) ? rawUser.recent_activity : fallbackUser.recentActivity),
+    badges: Array.isArray(rawUser?.badges) ? rawUser.badges : (rawUser?.badges ? [rawUser.badges] : fallbackUser.badges),
+  }
+
+  const xpPercent = user.xpToNextLevel > 0 ? Math.round((user.xp / user.xpToNextLevel) * 100) : 0
+  const tasksPercent = user.totalTasks > 0 ? Math.round((user.completedTasks / user.totalTasks) * 100) : 0
   const unreadTotal = applications.reduce((s, a) => s + (a.unreadCount || 0), 0)
 
   return (

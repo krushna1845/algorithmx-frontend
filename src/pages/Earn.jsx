@@ -4,14 +4,24 @@ import { checkUsage, recordUsage } from '../services/usageLimit'
 import UpgradeModal from '../components/UpgradeModal'
 
 // ─── Application Storage (localStorage fallback) ──────────────────────────────
-const APPS_KEY = 'sb_applications_v1'
+const BASE_APPS_KEY = 'sb_applications_v1'
+
+function getAppsKey() {
+  try {
+    const user = JSON.parse(localStorage.getItem('skillbridge_user'));
+    if (!user?.id) throw new Error('User not authenticated');
+    return `${BASE_APPS_KEY}_${user.id}`;
+  } catch {
+    throw new Error('User not authenticated');
+  }
+}
 
 function loadApplications() {
-  try { return JSON.parse(localStorage.getItem(APPS_KEY) || '[]') } catch { return [] }
+  try { return JSON.parse(localStorage.getItem(getAppsKey()) || '[]') } catch { return [] }
 }
 
 function saveApplications(apps) {
-  try { localStorage.setItem(APPS_KEY, JSON.stringify(apps)) } catch {}
+  try { localStorage.setItem(getAppsKey(), JSON.stringify(apps)) } catch {}
 }
 
 function hasApplied(gigId) {
@@ -322,13 +332,14 @@ export default function Earn({ lang }) {
 
       // Also try to save to backend (best-effort)
       try {
+        const userId = JSON.parse(localStorage.getItem('skillbridge_user'))?.id || 'demo-user';
         await fetch('/api/user/update-xp', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId: 'demo-user', xp: 60, activity: `Applied for Gig: ${selected.title}` })
+          body: JSON.stringify({ userId, xp: 60, activity: `Applied for Gig: ${selected.title}` })
         })
         await fetch('/api/user/apply', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId: 'demo-user', gigId: String(selected.id), title: selected.title, recruiter: selected.recruiter || null })
+          body: JSON.stringify({ userId, gigId: String(selected.id), title: selected.title, recruiter: selected.recruiter || null })
         })
       } catch { /* backend save failed, localStorage is the source of truth */ }
 

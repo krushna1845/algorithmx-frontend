@@ -4,7 +4,21 @@
  * Free plan: 8 uses/day per feature. Resets every 24 hours.
  */
 
-const STORAGE_KEY = 'sb_usage_v1';
+const BASE_STORAGE_KEY = 'sb_usage_v1';
+
+function getUserId() {
+  try {
+    const user = JSON.parse(localStorage.getItem('skillbridge_user'));
+    if (!user?.id) throw new Error('User not authenticated');
+    return user.id;
+  } catch {
+    throw new Error('User not authenticated');
+  }
+}
+
+function getStorageKey() {
+  return `${BASE_STORAGE_KEY}_${getUserId()}`;
+}
 const FREE_LIMIT = 8; // uses per feature per day
 
 const FEATURE_NAMES = {
@@ -22,13 +36,13 @@ function getTodayKey() {
 
 function getUsageData() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(getStorageKey());
     return raw ? JSON.parse(raw) : {};
   } catch { return {}; }
 }
 
 function saveUsageData(data) {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch {}
+  try { localStorage.setItem(getStorageKey(), JSON.stringify(data)); } catch {}
 }
 
 /**

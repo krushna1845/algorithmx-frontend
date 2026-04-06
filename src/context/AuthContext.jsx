@@ -17,7 +17,7 @@ export function AuthProvider({ children }) {
 
   const loginWithGoogle = (googleUser) => {
     const userData = {
-      id: googleUser.id || 'demo-user',
+      id: googleUser.id,
       name: googleUser.name,
       email: googleUser.email,
       picture: googleUser.picture || `https://ui-avatars.com/api/?name=${encodeURIComponent(googleUser.name)}&background=6c63ff&color=fff&size=128`,
@@ -29,31 +29,58 @@ export function AuthProvider({ children }) {
     return userData
   }
 
-  const loginDemo = () => {
-    const userData = {
-      id: 'demo-user',
-      name: 'Demo Learner',
-      email: 'demo@skillbridge.ai',
-      picture: 'https://ui-avatars.com/api/?name=Demo+Learner&background=6c63ff&color=fff&size=128',
-      provider: 'demo',
-      loginTime: new Date().toISOString(),
+
+  const loginWithEmail = async (email, password) => {
+    try {
+      const response = await fetch('http://localhost:3001/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Login failed');
+      
+      const userData = { ...data.user, token: data.token, loginTime: new Date().toISOString() };
+      setUser(userData);
+      localStorage.setItem('skillbridge_user', JSON.stringify(userData));
+      localStorage.setItem('skillbridge_token', data.token);
+      return userData;
+    } catch (err) {
+      throw err;
     }
-    setUser(userData)
-    localStorage.setItem('skillbridge_user', JSON.stringify(userData))
-    return userData
+  }
+
+  const registerWithEmail = async (name, email, password) => {
+    try {
+      const response = await fetch('http://localhost:3001/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, password }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Registration failed');
+      
+      const userData = { ...data.user, token: data.token, loginTime: new Date().toISOString() };
+      setUser(userData);
+      localStorage.setItem('skillbridge_user', JSON.stringify(userData));
+      localStorage.setItem('skillbridge_token', data.token);
+      return userData;
+    } catch (err) {
+      throw err;
+    }
   }
 
   const logout = () => {
-    setUser(null)
-    localStorage.removeItem('skillbridge_user')
+    setUser(null);
+    localStorage.removeItem('skillbridge_user');
     // Also revoke Google token if available
     if (window.google?.accounts?.id) {
-      window.google.accounts.id.disableAutoSelect()
+      window.google.accounts.id.disableAutoSelect();
     }
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, loginWithGoogle, loginDemo, logout }}>
+    <AuthContext.Provider value={{ user, loading, loginWithGoogle, loginWithEmail, registerWithEmail, logout }}>
       {children}
     </AuthContext.Provider>
   )
